@@ -4,14 +4,22 @@ dir="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 fails=0
+tag=""
+nl=$'\n'
 
-check() { # name input expected-stdout
-  local out rc
-  out="$(bash "$dir/$1.sh" "$2" 2>"$tmp")"; rc=$?
-  if [ "$out" = "$3" ] && [ "$rc" -eq 0 ] && [ ! -s "$tmp" ]; then
-    echo "ok $1 $2"
+run() { # name [arg...] -> sets out, err, rc; keeps trailing newlines exactly
+  out="$(bash "$dir/$1.sh" "${@:2}" 2>"$tmp"; rc=$?; echo x; exit "$rc")"; rc=$?
+  out="${out%x}"
+  err="$(cat "$tmp"; echo x)"; err="${err%x}"
+}
+
+check() { # name input expected-stdout-line (a trailing newline is required)
+  local out err rc
+  run "$1" "$2"
+  if [ "$out" = "$3$nl" ] && [ "$rc" -eq 0 ] && [ -z "$err" ]; then
+    echo "ok $tag$1 $2"
   else
-    echo "FAIL $1 $2: got '$out' (exit $rc), want '$3' (exit 0)"
+    echo "FAIL $tag$1 $2: got '$out' stderr '$err' (exit $rc), want '$3' + newline (exit 0)"
     fails=$((fails + 1))
   fi
 }
@@ -21,12 +29,11 @@ check_usage() { # name [arg]
   shift
   label="${1:-<no arg>}"
   want="usage: $name.sh <number>"
-  out="$(bash "$dir/$name.sh" "$@" 2>"$tmp")"; rc=$?
-  err="$(cat "$tmp")"
-  if [ -z "$out" ] && [ "$err" = "$want" ] && [ "$rc" -eq 2 ]; then
+  run "$name" "$@"
+  if [ -z "$out" ] && [ "$err" = "$want$nl" ] && [ "$rc" -eq 2 ]; then
     echo "ok $name usage $label"
   else
-    echo "FAIL $name usage $label: got stdout '$out' stderr '$err' (exit $rc), want stderr '$want' (exit 2)"
+    echo "FAIL $name usage $label: got stdout '$out' stderr '$err' (exit $rc), want stderr '$want' + newline (exit 2)"
     fails=$((fails + 1))
   fi
 }
@@ -53,5 +60,23 @@ for s in km2mi mi2km c2f f2c kg2lb lb2kg l2gal gal2l; do
   check_usage "$s"
   check_usage "$s" abc
 done
+
+# Decimal-comma locale must not leak into the output. Runs only where a German
+# locale is installed (an absent locale would make bash warn on stderr).
+de="$(locale -a 2>/dev/null | grep -m1 -iE '^de_DE\.(UTF-8|utf8)$')"
+if [ -n "$de" ]; then
+  tag="LC_ALL=$de "
+  export LC_ALL="$de" LANG="$de"
+  check km2mi 3.5 "3.5 km = 2.17 mi"
+  check mi2km 2.5 "2.5 mi = 4.02 km"
+  check c2f 37 "37 C = 98.6 F"
+  check f2c 0 "0 F = -17.8 C"
+  check kg2lb 1.5 "1.5 kg = 3.31 lb"
+  check lb2kg 2 "2 lb = 0.91 kg"
+  check l2gal 3 "3 L = 0.79 gal"
+  check gal2l 2.5 "2.5 gal = 9.46 L"
+else
+  echo "skip locale cases: no de_DE UTF-8 locale installed"
+fi
 
 [ "$fails" -eq 0 ]

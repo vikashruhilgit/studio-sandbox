@@ -4,4 +4,4 @@ if [[ ! $1 =~ $re ]]; then
   echo "usage: $(basename "$0") <number>" >&2
   exit 2
 fi
-awk -v n="$1" 'BEGIN { printf "%s km = %.2f mi\n", n, n * 0.621371 }'
+LC_ALL=C awk -v n="$1" 'BEGIN { printf "%s km = %.2f mi\n", n, n * 0.621371 }'
