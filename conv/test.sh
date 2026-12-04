@@ -41,6 +41,10 @@ check l2gal 10 "10 L = 2.64 gal"
 check l2gal 3.5 "3.5 L = 0.92 gal"
 check gal2l 10 "10 gal = 37.85 L"
 check gal2l 3.5 "3.5 gal = 13.25 L"
+# a small negative result that rounds to zero prints 0.0 / 0.00, never -0.0
+check f2c 31.99 "31.99 F = 0.0 C"
+check c2f -17.8 "-17.8 C = 0.0 F"
+check km2mi -0.001 "-0.001 km = 0.00 mi"
 
 for s in km2mi mi2km c2f f2c kg2lb lb2kg l2gal gal2l; do
   usage "$s"

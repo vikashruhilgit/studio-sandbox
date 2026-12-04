@@ -3,4 +3,4 @@ if [[ ! $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
   echo "usage: $(basename "$0") <number>" >&2
   exit 2
 fi
-LC_ALL=C awk -v n="$1" 'BEGIN { printf "%s gal = %.2f L\n", n, n * 3.785412 }'
+LC_ALL=C awk -v n="$1" 'BEGIN { s = sprintf("%.2f", n * 3.785412); if (s ~ /^-0\.0+$/) s = substr(s, 2); printf "%s gal = %s L\n", n, s }'
